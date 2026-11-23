@@ -39,6 +39,8 @@ git checkout muse-custom && git merge main
 
 Resolve conflicts in favour of the fork's changes below, run every check, then set the version to the new upstream version with `-muse.1`.
 
+These steps have not been run yet. On the first sync, follow them and correct this section where they turn out wrong.
+
 ## What the fork changes
 
 | Change | Where |
