@@ -2,7 +2,7 @@
 
 # muse-custom fork
 
-This checkout is a personal fork, not upstream. AGENTS.md above is upstream's guide and applies here, except where this section says otherwise. Reply to the owner in Traditional Chinese (Taiwan usage).
+This checkout is a personal fork, not upstream. AGENTS.md above is upstream's guide and applies here, except where this section says otherwise.
 
 ## Branches and remotes
 
@@ -21,7 +21,7 @@ This checkout is a personal fork, not upstream. AGENTS.md above is upstream's gu
 
 ## After a change
 
-1. Run every check in AGENTS.md "Verify", including `snapshot`, `complexity:check` and `bench:check`, and look at each exit code, not the tail of the output.
+1. Run every check in AGENTS.md "Verify", including `snapshot`, `complexity:check` and `bench:check`, and look at each exit code, not the tail of the output. TypeScript is not installed globally on the owner's machine, so `tsc -p .` from AGENTS.md fails there; run `npx -y -p typescript@5 tsc -p .` instead.
 2. Commit on `muse-custom` and push to `origin`.
 3. Update the installed copy, then ask the owner to run `/reload-plugins` in open sessions:
 
