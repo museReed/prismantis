@@ -1437,7 +1437,7 @@ const renderList = (el: ElementTable, style: Style, block: Extract<Block, { kind
 export type CellCopy = (text: string, key: string, shown: RenderElement) => RenderElement
 
 export type CopyButton = ((text: string | (() => string), key: string, label?: string, rich?: (() => string) | 'png', hues?: () => Hues) => RenderElement | null) & { cell?: CellCopy; save?: SaveButton }
-// A ☆ beside a block's copy buttons that keeps the block's markdown for a saved-passages pane to pick up.
+// A ⭐ beside a block's copy buttons that keeps the block's markdown for a saved-passages pane to pick up.
 export type SaveButton = (text: string, key: string) => RenderElement | null
 export type Hues = Ink[][]
 export type Drawn = Map<number, { element?: RenderElement; art?: string; hues?: () => Hues; note?: string }>
@@ -1551,7 +1551,7 @@ const markedRow = ({ Box }: ElementTable, key: string, element: RenderElement, f
 const buttonRow = (el: ElementTable, b: number, first: RenderElement, rest: (RenderElement | null | undefined)[]): RenderElement =>
   rest.some(Boolean) ? <el.Box key={`copies${b}`} flexDirection="row" columnGap={1}>{first}{rest}</el.Box> : first
 
-// The ☆ beside a block's copy buttons, when the copier offers one and the block has buttons at all.
+// The ⭐ beside a block's copy buttons, when the copier offers one and the block has buttons at all.
 const saveButton = (copy: CopyButton | undefined, text: string | null | undefined | RenderElement, b: number): RenderElement | null =>
   typeof text === 'string' ? copy?.save?.(text, `save${b}`) ?? null : null
 

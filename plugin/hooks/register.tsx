@@ -518,9 +518,9 @@ const cellCopier = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['re
   )
 }
 
-// Saved passages: a ☆ beside a block's copy buttons writes the block's markdown into ~/.claude/saved/.inbox, where
+// Saved passages: a ⭐ beside a block's copy buttons writes the block's markdown into ~/.claude/saved/.inbox, where
 // a saved-passages pane (the handoff plugin's 收藏) files it under its project and names it. The plugins share only
-// the folder, so either works alone; the ☆ shows only once ~/.claude/saved exists, that is for someone who uses it.
+// the folder, so either works alone; the ⭐ shows only once ~/.claude/saved exists, that is for someone who uses it.
 const SAVED_DIR = '.claude/saved'
 const saving: { dir?: string | null } = {}
 
@@ -559,7 +559,7 @@ const saveCopier = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['re
     <Button
       key={key}
       {...(style.copyButtonStyle === 'dim' ? { plain: true as const, dimColor: true } : { variant: 'primary' as const })}
-      label="☆ 收藏"
+      label="⭐ 收藏"
       onPress={async () => {
         await saveBlock($, text).catch(() => void $.ui.toast('收藏：存檔失敗'))
       }}

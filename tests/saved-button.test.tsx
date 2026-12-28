@@ -37,14 +37,14 @@ const start = async ($: Engine, on: On) => {
   await $.session.start({ cwd: '/home/me/proj', surface: 'terminal', isInteractive: true })
 }
 
-test('a ☆ beside the copy buttons saves the block markdown into the saved inbox', { options: { copyButtonStyle: 'dim', cellCopy: false } }, async ($, on) => {
+test('a ⭐ beside the copy buttons saves the block markdown into the saved inbox', { options: { copyButtonStyle: 'dim', cellCopy: false } }, async ($, on) => {
   const writes = home(on, true)
   const toasts = recordToasts(on)
   await start($, on)
   const ui = await $.ui.mount(reply(REPLY))
   const buttons = await saveButtons(ui)
   expect(buttons).toHaveLength(3)
-  for (const b of buttons) expect(b.props.label).toBe('☆ 收藏')
+  for (const b of buttons) expect(b.props.label).toBe('⭐ 收藏')
   const table = buttons.find(b => /(^|\.)save1$/.test(keyOf(b)))!
   await ui.press({ key: keyOf(table) })
   expect(writes).toHaveLength(1)
@@ -57,7 +57,7 @@ test('a ☆ beside the copy buttons saves the block markdown into the saved inbo
   await ui.unmount()
 })
 
-test('no ☆ until the saved folder exists', { options: { copyButtonStyle: 'dim', cellCopy: false } }, async ($, on) => {
+test('no ⭐ until the saved folder exists', { options: { copyButtonStyle: 'dim', cellCopy: false } }, async ($, on) => {
   home(on, false)
   await start($, on)
   const ui = await $.ui.mount(reply(REPLY))
