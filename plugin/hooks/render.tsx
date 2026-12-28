@@ -1438,7 +1438,7 @@ export type CellCopy = (text: string, key: string, shown: RenderElement) => Rend
 
 export type CopyButton = ((text: string | (() => string), key: string, label?: string, rich?: (() => string) | 'png', hues?: () => Hues) => RenderElement | null) & { cell?: CellCopy; save?: SaveButton }
 // A ⭐ beside a block's copy buttons that keeps the block's markdown for a saved-passages pane to pick up.
-export type SaveButton = (text: string, key: string) => RenderElement | null
+export type SaveButton = (text: string, key: string, whole?: boolean) => RenderElement | null
 export type Hues = Ink[][]
 export type Drawn = Map<number, { element?: RenderElement; art?: string; hues?: () => Hues; note?: string }>
 export type FoldLook = { label?: string; face?: (folded: boolean) => RenderElement }

@@ -537,31 +537,31 @@ const two = (n: number) => String(n).padStart(2, '0')
 const inboxName = (at: Date, salt: string): string =>
   `${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}-${salt.replace(/[^\w]/g, '').slice(0, 6) || 'x'}.md`
 
-const inboxText = (body: string, root: string, session: string, at: string): string => {
-  const facts: [string, string][] = [['title', ''], ['use', ''], ['tags', ''], ['kind', 'snippet'], ['project', ''], ['root', root], ['session', session], ['asked', ''], ['at', at], ['row', ''], ['note', '']]
+const inboxText = (body: string, root: string, session: string, at: string, kind: 'snippet' | 'whole' = 'snippet'): string => {
+  const facts: [string, string][] = [['title', ''], ['use', ''], ['tags', ''], ['kind', kind], ['project', ''], ['root', root], ['session', session], ['asked', ''], ['at', at], ['row', ''], ['note', '']]
   return `---\n${facts.map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n---\n\n${body.trim()}\n`
 }
 
-const saveBlock = async ($: EngineInterface, text: string) => {
+const saveBlock = async ($: EngineInterface, text: string, whole = false) => {
   const dir = saving.dir
   if (!dir || !text.trim()) return
   const now = new Date()
   const root = await $.session.root().catch(() => '')
   const session = await $.session.id().catch(() => '')
-  await $.fs.write(`${dir}/.inbox/${inboxName(now, Math.random().toString(36).slice(2))}`, inboxText(text, root, session, now.toISOString()))
-  $.ui.toast('收藏：已存這一段，收藏分頁會幫它取標題')
+  await $.fs.write(`${dir}/.inbox/${inboxName(now, Math.random().toString(36).slice(2))}`, inboxText(text, root, session, now.toISOString(), whole ? 'whole' : 'snippet'))
+  $.ui.toast(whole ? '收藏：已存整則回覆，收藏分頁會幫它取標題' : '收藏：已存這一段，收藏分頁會幫它取標題')
 }
 
 const saveCopier = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style): SaveButton | undefined => {
   if (!style.copyButtons || !saving.dir) return undefined
   const { Button } = el
-  return (text, key) => (
+  return (text, key, whole = false) => (
     <Button
       key={key}
       {...(style.copyButtonStyle === 'dim' ? { plain: true as const, dimColor: true } : { variant: 'primary' as const })}
-      label="⭐ 收藏"
+      label={whole ? '⭐ 收藏整則' : '⭐ 收藏'}
       onPress={async () => {
-        await saveBlock($, text).catch(() => void $.ui.toast('收藏：存檔失敗'))
+        await saveBlock($, text, whole).catch(() => void $.ui.toast('收藏：存檔失敗'))
       }}
     />
   )
@@ -599,9 +599,16 @@ const drawMarkdown = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['
   }
   const tip = notes?.press ? noteTip(blocks, text => void $.ui.toast(text)) : undefined
   const elements = renderBlocks(el, notes ? { ...style, noteKey: instanceKey(notes.id) } : style, blocks, columns, drawMath(el, style, blocks, drawn), copy, folder($, el, open, false, style.folds === 'open'), tip)
-  const button = reply === undefined ? null : copy(reply, 'reply', '💬 copy reply')
+  const button = reply === undefined ? null : replyButtons(el, copy, reply)
   if (!button) return elements
   return [...elements, style.copyButtonStyle === 'hover' ? replyMarker(el, button, notes?.id) : <el.Box key="reply" alignSelf="flex-end">{button}</el.Box>]
+}
+
+// ⭐ 收藏整則 sits beside copy reply, so any reply prismantis draws, old ones included, can be saved whole.
+const replyButtons = (el: ReturnType<EngineInterface['ui']['resolve']>, copy: CopyButton, reply: string): RenderElement | null => {
+  const copied = copy(reply, 'reply', '💬 copy reply')
+  const saved = copied ? (copy.save?.(reply, 'reply-save', true) ?? null) : null
+  return saved ? <el.Box key="reply-buttons" flexDirection="row" gap={1}>{saved}{copied}</el.Box> : copied
 }
 
 const replyMarker = (el: ReturnType<EngineInterface['ui']['resolve']>, button: RenderElement, id?: string) => {

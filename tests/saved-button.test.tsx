@@ -64,3 +64,19 @@ test('no ⭐ until the saved folder exists', { options: { copyButtonStyle: 'dim'
   expect(await saveButtons(ui)).toHaveLength(0)
   await ui.unmount()
 })
+
+test('a ⭐ 收藏整則 beside copy reply saves the whole reply into the saved inbox', { options: { copyButtonStyle: 'dim', cellCopy: false } }, async ($, on) => {
+  const writes = home(on, true)
+  const toasts = recordToasts(on)
+  await start($, on)
+  const ui = await $.ui.mount(reply(REPLY))
+  const whole = (await ui.findAll({ type: 'Button' })).find(b => /(^|\.)reply-save$/.test(keyOf(b)))!
+  expect(whole.props.label).toBe('⭐ 收藏整則')
+  await ui.press({ key: keyOf(whole) })
+  expect(writes).toHaveLength(1)
+  expect(writes[0]!.text).toContain('kind: "whole"')
+  expect(writes[0]!.text).toContain('Intro line.')
+  expect(writes[0]!.text).toContain('> Keep this.')
+  expect(toasts).toEqual(['收藏：已存整則回覆，收藏分頁會幫它取標題'])
+  await ui.unmount()
+})
