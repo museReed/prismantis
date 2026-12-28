@@ -1436,7 +1436,9 @@ const renderList = (el: ElementTable, style: Style, block: Extract<Block, { kind
 
 export type CellCopy = (text: string, key: string, shown: RenderElement) => RenderElement
 
-export type CopyButton = ((text: string | (() => string), key: string, label?: string, rich?: (() => string) | 'png', hues?: () => Hues) => RenderElement | null) & { cell?: CellCopy }
+export type CopyButton = ((text: string | (() => string), key: string, label?: string, rich?: (() => string) | 'png', hues?: () => Hues) => RenderElement | null) & { cell?: CellCopy; save?: SaveButton }
+// A ☆ beside a block's copy buttons that keeps the block's markdown for a saved-passages pane to pick up.
+export type SaveButton = (text: string, key: string) => RenderElement | null
 export type Hues = Ink[][]
 export type Drawn = Map<number, { element?: RenderElement; art?: string; hues?: () => Hues; note?: string }>
 export type FoldLook = { label?: string; face?: (folded: boolean) => RenderElement }
@@ -1545,6 +1547,21 @@ const markedRow = ({ Box }: ElementTable, key: string, element: RenderElement, f
   </Box>
 )
 
+// A block's copy button alone, or in a row with the others it has.
+const buttonRow = (el: ElementTable, b: number, first: RenderElement, rest: (RenderElement | null | undefined)[]): RenderElement =>
+  rest.some(Boolean) ? <el.Box key={`copies${b}`} flexDirection="row" columnGap={1}>{first}{rest}</el.Box> : first
+
+// The ☆ beside a block's copy buttons, when the copier offers one and the block has buttons at all.
+const saveButton = (copy: CopyButton | undefined, text: string | null | undefined | RenderElement, b: number): RenderElement | null =>
+  typeof text === 'string' ? copy?.save?.(text, `save${b}`) ?? null : null
+
+const codeButtons = (el: ElementTable, copy: CopyButton | undefined, code: string, source: string | undefined, b: number) => {
+  const copyOnly = copy?.(code, `copy${b}`) ?? null
+  const save = saveButton(copy, copyOnly && (source ?? code), b)
+  const button = copyOnly && save ? <el.Box key={`copies${b}`} flexDirection="row" columnGap={1}>{copyOnly}{save}</el.Box> : copyOnly
+  return { copyOnly, save, button }
+}
+
 export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], columns: number, drawn: Drawn = new Map(), copy?: CopyButton, fold?: Fold, tip?: Tip): RenderElement[] => {
   const { Box, Text } = el
   const t = style.theme
@@ -1578,11 +1595,12 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
     const first = text === undefined || isPlainCode ? null : copy?.(text, `copy${b}`, block.kind === 'table' ? '📝 md' : art === undefined ? undefined : '📜 source')
     const second = first && art !== undefined ? copy?.(art, `art${b}`, '🎨 art') : null
     const html = first && block.kind === 'table' ? copy?.(() => tableText(block), `html${b}`, '🌐 html', () => tableHtml(block, rtlTables[b])) : null
-    return { first, second, html, png: second && copy?.(grid!, `png${b}`, '📸 png', 'png', hues) }
+    const save = saveButton(copy, first && text, b)
+    return { first, second, html, png: second && copy?.(grid!, `png${b}`, '📸 png', 'png', hues), save }
   })
-  const codeHead = (label: string, button: RenderElement | null, shell: number) => {
+  const codeHead = (label: string, button: RenderElement | null, shell: number, save?: RenderElement | null) => {
     if (!hover || !button) return null
-    const float = floating([button])
+    const float = floating(fitted([button, save]))
     return { ...float, minWidth: Math.min(columns, width(label) + 1 + float.needs + shell) }
   }
   const room = (b: number) => (hover && buttons[b]!.first ? columns - MARK : columns)
@@ -1613,9 +1631,9 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
         const gutter = numbered ? String(lines.length).length : 0
         const held = !style.nativeCode && mirrored(style) && lines.some(line => hasRtl(line) && (!opensLatin(line) || width(line) > room))
         const rows = [...(held ? heldCode(el, style, lines, shown, block.lang, gutter, room, key, block.isOpen) : codeRows(el, style, lines, shown, block.lang, numbered, room, key, block.isOpen)), ...codeRest(el, lines.length, shown, key)]
-        const button = copy?.(lines.join('\n'), `copy${b}`) ?? null
+        const { copyOnly, save, button } = codeButtons(el, copy, lines.join('\n'), blockSource(style, blocks, b), b)
         const label = codeLabel(block)
-        const head = codeHead(label, button, shell.width)
+        const head = codeHead(label, copyOnly, shell.width, save)
         return (
           <Box key={key} flexDirection="column" alignSelf="flex-start" minWidth={head?.minWidth} {...shell.props}>
             {note ? <Text color={t.codeComment}>{note}</Text> : null}
@@ -1642,7 +1660,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
   })
   const copied = rendered.map((element, b) => {
     const block = blocks[b]!
-    const { first, second, html, png } = buttons[b]!
+    const { first, second, html, png, save } = buttons[b]!
     if (!first) return element
     const { Box } = el
     const hebrew = style.reorder && hasRtl(block.raw)
@@ -1651,16 +1669,9 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
     if (hover) {
       const wide = rtl && (block.kind === 'list' || block.kind === 'quote' || block.kind === 'alert' || rtlTables[b])
       const start = !!wide && (!!rtlTables[b] || leadSide(style, block, room(b)) === 'R')
-      return markedRow(el, `c${b}`, element, floating(fitted([first, second, html, png]), opensWithCopy(block), start), start)
+      return markedRow(el, `c${b}`, element, floating(fitted([first, second, html, png, save]), opensWithCopy(block), start), start)
     }
-    const button = second ? (
-      <el.Box key={`copies${b}`} flexDirection="row" columnGap={1}>
-        {first}
-        {second}
-        {html}
-        {png}
-      </el.Box>
-    ) : first
+    const button = buttonRow(el, b, first, [second, html, png, save])
     return (block.kind === 'quote' || block.kind === 'alert' || block.kind === 'heading') && !mirrored(style) ? (
       <Box key={`c${b}`} flexDirection="row" columnGap={2} {...(rtl ? { justifyContent: 'flex-end' as const } : {})}>
         {element}

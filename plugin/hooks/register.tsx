@@ -10,7 +10,7 @@ import type { ClipboardBackend, HelperCommand } from './clipboard'
 import { clipboardCommand, drawsImages, imageCommand } from './clipboard'
 import { FIGURE_HINT } from './figure'
 import { drawDiagrams } from './mermaid'
-import type { CellCopy, CopyButton, DrawPaste, Fold, Hues, TerminalEnv } from './render'
+import type { CellCopy, CopyButton, DrawPaste, Fold, Hues, SaveButton, TerminalEnv } from './render'
 import { MARK, bashEdits, lineCount, drawMath, drawsHyperlinks, editNotes, fileLinkRoot, fileRoot, hasShellOutput, instanceKey, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderExpandedCall, renderFailure, renderReply, renderShellResult, renderToolGroup, renderToolRow, renderTurnDuration, renderUserPrompt, replyRoom, replyStyleFor, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, THEME_PREVIEW, findSetup, helpText, parseYouArgs, YOU_HINT, youSetupText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
@@ -518,6 +518,55 @@ const cellCopier = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['re
   )
 }
 
+// Saved passages: a ☆ beside a block's copy buttons writes the block's markdown into ~/.claude/saved/.inbox, where
+// a saved-passages pane (the handoff plugin's 收藏) files it under its project and names it. The plugins share only
+// the folder, so either works alone; the ☆ shows only once ~/.claude/saved exists, that is for someone who uses it.
+const SAVED_DIR = '.claude/saved'
+const saving: { dir?: string | null } = {}
+
+const findSaved = async ($: EngineInterface, again = false) => {
+  if (saving.dir !== undefined && !again) return
+  saving.dir = null
+  const home = (await $.env.get('HOME').catch(() => undefined)) ?? ''
+  const dir = `${home}/${SAVED_DIR}`
+  saving.dir = home && (await $.fs.exists(dir).catch(() => false)) ? dir : null
+}
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+const inboxName = (at: Date, salt: string): string =>
+  `${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}-${salt.replace(/[^\w]/g, '').slice(0, 6) || 'x'}.md`
+
+const inboxText = (body: string, root: string, session: string, at: string): string => {
+  const facts: [string, string][] = [['title', ''], ['use', ''], ['tags', ''], ['kind', 'snippet'], ['project', ''], ['root', root], ['session', session], ['asked', ''], ['at', at], ['row', ''], ['note', '']]
+  return `---\n${facts.map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n---\n\n${body.trim()}\n`
+}
+
+const saveBlock = async ($: EngineInterface, text: string) => {
+  const dir = saving.dir
+  if (!dir || !text.trim()) return
+  const now = new Date()
+  const root = await $.session.root().catch(() => '')
+  const session = await $.session.id().catch(() => '')
+  await $.fs.write(`${dir}/.inbox/${inboxName(now, Math.random().toString(36).slice(2))}`, inboxText(text, root, session, now.toISOString()))
+  $.ui.toast('收藏：已存這一段，收藏分頁會幫它取標題')
+}
+
+const saveCopier = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style): SaveButton | undefined => {
+  if (!style.copyButtons || !saving.dir) return undefined
+  const { Button } = el
+  return (text, key) => (
+    <Button
+      key={key}
+      {...(style.copyButtonStyle === 'dim' ? { plain: true as const, dimColor: true } : { variant: 'primary' as const })}
+      label="☆ 收藏"
+      onPress={async () => {
+        await saveBlock($, text).catch(() => void $.ui.toast('收藏：存檔失敗'))
+      }}
+    />
+  )
+}
+
 const drawMarkdown = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, blocks: ReturnType<typeof parse>, columns: number, math: Map<number, Typeset> = new Map(), pictures: Map<number, Picture> = new Map(), reply?: string, open?: string[], notes?: { id: string; press: boolean }): RenderElement[] => {
   const { Button } = el
   const copy: CopyButton = (text: string | (() => string), key: string, label = '📋 copy', rich?: (() => string) | 'png', hues?: () => Hues) => {
@@ -535,6 +584,7 @@ const drawMarkdown = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['
     ) : null
   }
   copy.cell = cellCopier($, el, style)
+  copy.save = saveCopier($, el, style)
   const drawn = drawDiagrams(el, style, blocks, columns - markerRoom(style))
   const Image = 'Image' in el ? el.Image : null
   if (Image) {
@@ -984,6 +1034,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await probe($, style, probes)
     void latexEngine($, latex)
+    await findSaved($, true).catch(() => undefined)
     const started = await next(e)
     await paintDesktop($, options, picked.theme)
     await hintYouOnce($, style).catch(() => undefined)
@@ -1154,6 +1205,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'AssistantMessage', ...here }, async ($, e, next) => {
     if (e.surface === 'terminal' && e.viewport?.columns) pane = e.viewport.columns
+    if (saving.dir === undefined) await findSaved($).catch(() => undefined)
     const blocks = parseCached(e.props.text)
     if (blocks.length === 0) return next(e)
     const el = $.ui.resolve(e)

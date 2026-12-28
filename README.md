@@ -76,6 +76,7 @@ claude plugin install prismantis@prismantis
 | `claudeAvatar` | `robot`：Claude 標籤旁邊有一個會動的小機器人 |
 | `cellCopy` | 開啟：點表格格子的任一行，就複製整格內容，多行之間用一個空白連成一行 |
 | 第一次啟動 | 跳出一次提示，告訴你可以用 `/prismantis setup you`，之後不再出現 |
+| ☆ 收藏 | 表格、程式碼、圖、提示框的 copy 按鈕旁邊多一個「☆ 收藏」，把那個區塊的 markdown 原文存進 `~/.claude/saved/.inbox/`，交給 session-panes 的 handoff 外掛（收藏分頁）整理。只在 `~/.claude/saved` 這個資料夾存在時出現 |
 
 要在自己的提問旁放上大頭照和名字，請看 [Your picture and name](#your-picture-and-name)：
 
