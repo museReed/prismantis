@@ -1,6 +1,6 @@
 {
   "name": "prismantis",
-  "version": "0.49.0-muse.22",
+  "version": "0.49.0-muse.23",
   "description": "Colorful, themeable rendering for Claude Code replies: tables, headings, code, numbers, paths and links.",
   "author": {
     "name": "Nahum Litvin",
@@ -199,7 +199,7 @@
     "clock": {
       "type": "string",
       "title": "Clock times",
-      "description": "Shows when you sent each prompt and when each turn finished. 24h: 14:32. 12h: 2:32 PM. A time from another day gets its date. off: no times.",
+      "description": "Shows when you sent each prompt, when each turn finished, and the date and time beside each reply's Claude label. 24h: 14:32. 12h: 2:32 PM. A time from another day gets its date. off: no times.",
       "default": "off",
       "options": ["off", "24h", "12h"]
     },

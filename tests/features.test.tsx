@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { clockText, endedAt, sentAt } from '../hooks/clock'
+import { clockText, dateText, endedAt, replyStamps, sentAt } from '../hooks/clock'
 import { FIGURE_HINT } from '../hooks/figure'
 import { parse } from '../hooks/markdown'
 import { PRESET_BACKGROUNDS, PRESET_NAMES, PRESETS } from '../hooks/presets'
@@ -564,6 +564,29 @@ test('clock adds the end time to the turn footer', { options: { clock: '24h' } }
   await $.turn.complete({ answer: 'done', durationMs: 380000, isAborted: false, turnId: 't1', reason: 'answer' })
   const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'TurnDuration', props: { word: 'Baked', durationMs: 380000 } })
   expect((await ui.find({ type: 'Text', text: /^14:32$/ }))?.props.color).toBe(t.number)
+  await ui.unmount()
+})
+
+test('a reply label reads its date and time from the transcript line that wrote it', () => {
+  const at = local(9, 23, 5)
+  const lines = [
+    JSON.stringify({ type: 'user', timestamp: new Date(local(9, 23, 0)).toISOString(), message: { content: 'hi' } }),
+    JSON.stringify({ type: 'assistant', timestamp: new Date(at).toISOString(), message: { content: [{ type: 'text', text: 'First  answer\nline' }, { type: 'tool_use', name: 'Bash' }] } }),
+    'not json "assistant"',
+  ]
+  expect(replyStamps(lines)).toEqual([['First answer line', at]])
+  expect(dateText(at, '24h')).toBe('2026/10/09 23:05')
+  expect(dateText(local(10, 0, 5), '12h')).toBe('2026/10/10 12:05 AM')
+})
+
+test('clock puts the reply date and time beside the Claude label', { options: { clock: '24h', replyStyle: 'bubble' } }, async ($, on) => {
+  mock.clock(on, { now: local(10, 14, 32) })
+  on('session.info', () => ({ value: { transcriptPath: '/t.jsonl' } }))
+  const line = JSON.stringify({ type: 'assistant', timestamp: new Date(local(9, 8, 15)).toISOString(), message: { content: [{ type: 'text', text: 'Old reply.' }] } }) + '\n'
+  on('fs.stat', () => ({ value: { kind: 'file', size: line.length, mtimeMs: 0, isLink: false } }))
+  on('fs.read', () => ({ value: line }))
+  const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'AssistantMessage', props: { text: 'Old reply.', isFirstOfReply: true }, viewport: { columns: 80, rows: 40 } })
+  expect(await ui.find({ type: 'Text', text: '2026/10/09 08:15' })).toBeDefined()
   await ui.unmount()
 })
 

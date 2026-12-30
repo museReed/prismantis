@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PluginOptions, PromptOrigin, Register, RenderElement, RenderSurface } from 'claude-code'
 
-import { clockText, endedAt, promptKey, sentAt, withRecord } from './clock'
+import { clockText, dateText, endedAt, promptKey, replyStamps, sentAt, withRecord } from './clock'
 import type { Formula } from './latex'
 import { LATEX_DPR, LATEX_FONT_PX, MAX_IMAGE_BYTES, fitImage, fitsImage, imageFile, imageOf, keepFormulas, mathOf, oldestOver, padFor, pickFormula, pngSize, ratexColor, renderedOf } from './latex'
 import type { Block } from './markdown'
@@ -151,6 +151,41 @@ const persist = async ($: EngineInterface, write: () => Promise<unknown>): Promi
     await $.clock.sleep(WRITE_RETRY_MS)
   }
 }
+
+// When a reply was written, read from the transcript so replies drawn again after a reload keep their own time. The
+// file is read once from its last 8 MB, then only what was added since; a reply still being written, not in the file
+// yet, takes the time it was first drawn.
+const stamps = { map: new Map<string, number>(), path: '', offset: 0, readAt: 0 }
+const STAMP_WINDOW = 8_000_000
+const STAMP_EVERY_MS = 2000
+
+const readStamps = async ($: EngineInterface) => {
+  const path = (await $.session.info()).transcriptPath
+  if (!path) return
+  if (path !== stamps.path) Object.assign(stamps, { map: new Map(), path, offset: 0 })
+  const { size } = await $.fs.stat(path)
+  const start = stamps.offset || Math.max(0, size - STAMP_WINDOW)
+  if (size <= start) return
+  const text = await $.fs.read(path, { offset: start, length: size - start })
+  const end = text.lastIndexOf('\n')
+  if (end < 0) return
+  const lines = text.slice(0, end).split('\n')
+  for (const [key, at] of replyStamps(start && !stamps.offset ? lines.slice(1) : lines)) if (!stamps.map.has(key)) stamps.map.set(key, at)
+  stamps.offset = start + new TextEncoder().encode(text.slice(0, end + 1)).length
+}
+
+const replyTime = async ($: EngineInterface, text: string, id: string): Promise<number> => {
+  const key = promptKey(text)
+  const now = await $.clock.now()
+  if (!stamps.map.has(key) && now - stamps.readAt > STAMP_EVERY_MS) {
+    stamps.readAt = now
+    await readStamps($).catch(() => undefined)
+  }
+  return stamps.map.get(key) ?? (await firstDrawn($, id))
+}
+
+const replyLabel = async ($: EngineInterface, clock: Style['clock'], props: { text: string; isFirstOfReply: boolean }, id: string): Promise<string | undefined> =>
+  clock === 'off' || !props.isFirstOfReply ? undefined : dateText(await replyTime($, props.text, id), clock)
 
 const firstDrawn = async ($: EngineInterface, id: string): Promise<number> => {
   const ref = { plugin: 'prismantis', key: 'drawn', id } as const
@@ -1227,7 +1262,7 @@ export const register: Register = (on, options) => {
     const columns = columnsOf(e.viewport, surfaceStyle)
     const framed = replyStyleFor(surfaceStyle, e.props.text)
     const drawn = drawMarkdown($, el, narration ? { ...framed, narration } : framed, blocks, columns - replyRoom(framed), math, pictures, reply, open, { id: e.requestId, press: reach.marks })
-    return renderReply(el, framed, drawn, e.props.isFirstOfReply === true, columns, corner)
+    return renderReply(el, framed, drawn, e.props.isFirstOfReply === true, columns, corner, undefined, await replyLabel($, style.clock, e.props, e.requestId))
   })
 
   on('prismantis.markdown', here, async ($, e, next) => {

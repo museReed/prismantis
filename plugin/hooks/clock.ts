@@ -36,3 +36,34 @@ export const endedAt = (ends: readonly TurnEnd[], durationMs: number, drawnAt: n
   }
   return best?.at
 }
+
+// When each of Claude's text blocks was written, from the transcript's JSON lines: the key is the block's text as
+// promptKey shapes it, the value the line's timestamp in milliseconds.
+type Row = { type?: unknown; timestamp?: unknown; message?: { content?: unknown } }
+
+const rowOf = (line: string): Row | undefined => {
+  if (!line.includes('"assistant"')) return undefined
+  try {
+    return JSON.parse(line) as Row
+  } catch {
+    return undefined
+  }
+}
+
+const textsOf = (row: Row): string[] =>
+  Array.isArray(row.message?.content) ? (row.message.content as { type?: unknown; text?: unknown }[]).flatMap(b => (b.type === 'text' && typeof b.text === 'string' && b.text.trim() ? [b.text] : [])) : []
+
+export const replyStamps = (lines: readonly string[]): [string, number][] =>
+  lines.flatMap(line => {
+    const row = rowOf(line)
+    const at = row?.type === 'assistant' && typeof row.timestamp === 'string' ? Date.parse(row.timestamp) : NaN
+    return row && !Number.isNaN(at) ? textsOf(row).map(text => [promptKey(text), at] as [string, number]) : []
+  })
+
+// The date and time a reply was written, beside its Claude label: always with the date, since old replies sit above.
+export const dateText = (at: number, clock: Clock): string => {
+  const d = new Date(at)
+  const h = d.getHours()
+  const time = clock === '12h' ? `${h % 12 === 0 ? 12 : h % 12}:${two(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}` : `${two(h)}:${two(d.getMinutes())}`
+  return `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())} ${time}`
+}

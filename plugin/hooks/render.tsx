@@ -3101,9 +3101,10 @@ const youLabel = (el: ElementTable, style: Style, color: string | undefined): Re
   )
 }
 
-const claudeLabel = (el: ElementTable, style: Style, robot: string): RenderElement => {
+const claudeLabel = (el: ElementTable, style: Style, robot: string, time?: string): RenderElement => {
   const color = claudeColor(style.theme)
-  const head = <el.Text color={color} bold>{claudeHead(style)}</el.Text>
+  const stamp = time === undefined ? null : <el.Text dimColor>{time}</el.Text>
+  const head = stamp ? <el.Box flexDirection="row" columnGap={2}><el.Text color={color} bold>{claudeHead(style)}</el.Text>{stamp}</el.Box> : <el.Text color={color} bold>{claudeHead(style)}</el.Text>
   if (style.claudeAvatar !== 'robot' || !('Client' in el)) return head
   const robotColor = style.theme.diagram ?? color
   const { Client } = el as Elements['terminal']
@@ -3111,6 +3112,7 @@ const claudeLabel = (el: ElementTable, style: Style, robot: string): RenderEleme
     <el.Box flexDirection="row" alignItems="flex-end" columnGap={1}>
       <Client key={robot} module="./robot.tsx" props={robotColor === undefined ? {} : { color: robotColor }} />
       <el.Text color={color} bold>Claude</el.Text>
+      {stamp}
     </el.Box>
   )
 }
@@ -3255,7 +3257,7 @@ const replyFrame = (el: ElementTable, style: Style, body: RenderElement, columns
   return <el.Box flexDirection="column" flexGrow={1} paddingX={1} borderStyle="round" borderColor={claudeColor(t)} borderDimColor backgroundColor={fill}>{body}</el.Box>
 }
 
-export const renderReply = (el: ElementTable, style: Style, drawn: RenderElement[], first: boolean, columns: number, corner: boolean, robot = 'claude-robot'): RenderElement => {
+export const renderReply = (el: ElementTable, style: Style, drawn: RenderElement[], first: boolean, columns: number, corner: boolean, robot = 'claude-robot', time?: string): RenderElement => {
   const room = corner ? <el.Box width={MARK} flexShrink={0} /> : null
   const body = <el.Box flexDirection="column" rowGap={1} flexGrow={1}>{drawn}</el.Box>
   if (replyLook(style) === 'off') {
@@ -3271,7 +3273,7 @@ export const renderReply = (el: ElementTable, style: Style, drawn: RenderElement
   }
   return (
     <el.Box key="msg" flexDirection="column">
-      {first && style.bubbleLabels !== 'off' ? claudeLabel(el, style, robot) : null}
+      {first && style.bubbleLabels !== 'off' ? claudeLabel(el, style, robot, time) : null}
       {replyFrame(el, style, <el.Box flexDirection="row">{body}{room}</el.Box>, columns)}
     </el.Box>
   )
